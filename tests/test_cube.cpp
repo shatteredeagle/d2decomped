@@ -93,6 +93,7 @@ int main() try {
             const auto out = cube_make(tables, armor, match, { &plate }, 30, true, 0, transmute, nullptr);
             assert(out.made && out.items.size() == 1);
             const auto& made_armor = out.items[0];
+            assert(made_armor.seed_kept && made_armor.seed_low == out.seeds[0][1]);
             const bool eth = words.find("eth") != words.npos, sock = words.find("sock") != words.npos;
             assert(made_armor.ethereal == eth && made_armor.socketed == sock);
             if (eth) assert(made_armor.defense >= 45 && made_armor.defense <= 60);
@@ -159,6 +160,8 @@ int main() try {
         const auto upgraded = cube_make(tables, upgrade, match, { &old }, 30, true, 0, game, nullptr);
         assert(upgraded.made && upgraded.items[0].code == "xap" && upgraded.items[0].ethereal);
         const auto& result = upgraded.items[0];
+        // A copy's unit seed restarts from its fingerprint and the base redraws go on it.
+        assert(result.seed_kept && result.seed_low == upgraded.seeds[0][1] && result.seed_low != d2d::rules::Rng{ result.uid }.low);
         assert(result.defense >= 45 && result.defense <= 53 && result.max_durability == 50 && result.durability >= 25 && result.durability <= 49);
         const auto twice = cube_make(tables, upgrade, match, { &old }, 30, true, 0, game, nullptr);
         assert(twice.items[0].defense == result.defense && twice.items[0].durability == result.durability);

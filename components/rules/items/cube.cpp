@@ -371,6 +371,9 @@ CubeMade cube_make(const Tables& tables, const CubeRecipe& recipe, const CubeMat
             if (item.quality >= 5 && item.quality <= 8 && sockets > 1) sockets = 1;
             if (sockets > 0) { item.socketed = true; item.sockets = sockets; }
         }
+        // The item's unit seed stays where the chance draws (and a copy's
+        // restart and base redraws) left it, as item_seed reads it later.
+        item.seed_low = unit.low; item.seed_high = unit.high; item.seed_kept = true;
         out.items.push_back(std::move(item));
         out.seeds.push_back({ own.low, unit.low });
         out.made = true;

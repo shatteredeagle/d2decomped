@@ -726,6 +726,8 @@ struct World {
     void act5_join();
     void act5_chain();                     // the records' +0xf0 down a5q1 -> a5q2 -> a5q3 -> a5q4
     void act4_chain();                     // the records' +0xf0 down a4q1 -> a4q3 -> a4q2
+    // A quest's object `oid` made at subtile (x, y) of `into` (FUN_00555230): a game seed step its unit seed, its init on the object seed.
+    void make_quest_object(const Level& into, int oid, int spot_x, int spot_y);
     bool act4_operate(int npc_index, std::uint32_t now_ms);   // the forge, the seals, Tyrael's portal
     void cloak_dips();                     // Fight::cloaks: each player's ev::AmbientDip (FUN_004d87e0)
     void diablo_release(std::uint32_t now_ms);   // FUN_005b5230: the sanctuary cleared, Diablo due

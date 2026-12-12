@@ -154,10 +154,7 @@ auto World::act4_said(int hc_idx, int message_string) -> void {
         if (terror.said(quests(), hc_idx, message_string, actor->character.header.expansion()).portal && game_data->builder) {
             const auto tyrael = std::ranges::find(level->npcs, d2d::rules::TerrorQuest::kTyrael, &Npc::hc_idx);
             if (tyrael != level->npcs.end()) {
-                auto& here = const_cast<Level&>(*level);            // GameData owns its levels mutable (gamedata.cpp)
-                auto rgn = d2d::rules::Rng{ fight.rng.next() };
-                add_object(*game_data, game_data->builder->objects, game_data->builder->obj_row, here, d2d::rules::object_ids::kLastPortal,
-                           int(tyrael->x * 5) + 5, int(tyrael->y * 5), rgn);
+                make_quest_object(*level, d2d::rules::object_ids::kLastPortal, int(tyrael->x * 5) + 5, int(tyrael->y * 5));
                 d2d::log::info("Terror's End: Tyrael opens the way to Harrogath");
             }
         }

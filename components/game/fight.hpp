@@ -923,6 +923,8 @@ struct Fight {
     // Missiles from `from` on with no seed yet take their unit seed off the game seed, in order (a
     // visual-only one none): a monster's as its think returns, any left at the frame's missile tick.
     void seed_missiles(std::size_t from);
+    // A town NPC's unit id as its shots' owner: kNpcOwner + its index in its level's npcs, apart from the monsters'.
+    static constexpr int kNpcOwner = 0x40000000;
     // A town NPC's MissA1 (Flavie's arrow) from (x, y) at (to_x, to_y), its target `target` (a monster id).
     void npc_shot(const Npc& npc, int npc_index, float x, float y, float to_x, float to_y, std::uint32_t now_ms);
     // A friendly missile's owner's unit seed: the merc's, the summon's that cast it (Missile::striker) or the player's.

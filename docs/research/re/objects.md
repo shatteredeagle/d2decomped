@@ -388,8 +388,11 @@ In d2d: `components/rules/world/shrines.hpp`, `ClientSession::operate`.
   chipped gem, `rand(6)`: gcw gcr gcg gcb gcy gcv), warping (20: see
   monsters.md), locked chests and keys, the empty quarter, and all eight
   traps (`ClientSession::spring_trap`; rules in shrines.hpp: `kTrapMissile`,
-  `kTrapLevel`, `kPoisonNova`, `trap_undead`). The trap monster isn't
-  made: its one shot leaves the chest at once. A ring's missiles strike
+  `kTrapLevel`, `kPoisonNova`, `trap_undead`). Of the trap monster d2d
+  keeps only its unit seed (`World::make_trap_monster`: its room seed's
+  three draws at the chest's subtile, flags 0x88; a game seed step; its
+  stat init's draws), which its shots' to-hit rolls on (FUN_0057d9b0, ECX
+  the owner): its one shot leaves the chest. A ring's missiles strike
   each foe once.
 - Simplified: the fires last until a new game; trap 8's monsters stand up aware,
   without mode 8, one step apart; the variant comes from the level's

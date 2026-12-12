@@ -408,9 +408,9 @@ bool monster_update(const GameData& game_data, const Level& level, Monster& mons
 // units. FUN_005fd350 only refuses the nest BaseIds (0xce, 0xe4, 0x12a,
 // 0x14e, 0x210), none made in play. `rooms_in_play`: the level's rooms as
 // play left them (Spawning::LevelState: rooms_up, their seeds); a room not up
-// places nothing (game.exe has no room there, FUN_00463740).
+// places nothing (game.exe has no room there, FUN_00463740). `any_ground`: spawn flag 0x80, FUN_0064d9b0 not asked.
 bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play, int type, int x, int y, int radius,
-                int room, int& out_x, int& out_y);
+                int room, int& out_x, int& out_y, bool any_ground = false);
 
 // FUN_0064e7b0: the subtile nearest (x, y) where something `size` across
 // (FUN_00620510: a player 2, a monster its MonStats2 SizeX) has no bit of

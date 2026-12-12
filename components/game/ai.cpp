@@ -793,13 +793,14 @@ bool nest_spot_free(const GameData& game_data, const Level& level, const Crowd& 
 
 
 bool spawn_spot(const GameData& game_data, const Level& level, const Crowd& crowd, Spawning::LevelState* rooms_in_play, int type, int x, int y, int radius,
-                int room, int& out_x, int& out_y) {
+                int room, int& out_x, int& out_y, bool any_ground) {
     const auto index = std::size_t(room);
     const auto rect = room < 0 ? std::nullopt : level_room(level, index);
     if (!rect || !rooms_in_play || index >= rooms_in_play->rooms_up.size() || !rooms_in_play->rooms_up[index] || index >= rooms_in_play->room_seeds.size()) return false;
     d2d::rules::SpawnRoom spawn_room{ rect->x * 5, rect->y * 5, rect->width * 5, rect->height * 5, rooms_in_play->room_seeds[index] };
     const auto& shape = game_data.mon_npc[std::size_t(type)].shape;
     const bool placed = d2d::rules::monster_detail::place(spawn_room, x, y, radius, [&](int at_x, int at_y) {
+        if (any_ground) return true;                         // FUN_005b2a00: flags & 0x80 pass whatever FUN_0064d9b0 says
         const UnitState probe{ .x = Fine::centre(at_x), .y = Fine::centre(at_y), .shape = shape };
         return !level.unit_blocked(probe.x, probe.y, probe.shape) && !crowd.at(probe.x, probe.y, &probe);
     }, out_x, out_y);

@@ -566,9 +566,8 @@ auto Fight::seed_missiles(std::size_t from) -> void {
 // monster_update): Flavie's rogue1 (MonStats 266). It's hers (alignment 2: MonStats Align 1), so it strikes the
 // monsters hostile to her (missiles_update), and a kill is no player's (Fight::killed with no credit: FUN_0057e7b0).
 // Its blow carries her A1 damage at SrcDamage / 128 (0 on stock data: the row's own 1) as her stats make it.
-// Her unit id stands apart from the monsters' (kNpcOwner + her index).
+// Her unit id stands apart from the monsters' (kNpcOwner + her index); her to-hit rolls on her unit seed (Npc::seed).
 auto Fight::npc_shot(const Npc& npc, int npc_index, float x, float y, float to_x, float to_y, std::uint32_t now_ms) -> void {
-        constexpr int kNpcOwner = 0x40000000;
         const auto& types = game_data->monsters.types;
         if (npc.hc_idx < 0 || std::size_t(npc.hc_idx) >= types.size()) return;
         const auto& type_info = types[std::size_t(npc.hc_idx)];

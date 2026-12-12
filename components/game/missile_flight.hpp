@@ -544,19 +544,25 @@ void missiles_update(const Level& level, std::vector<Missile>& ms_, std::span<Fo
             // Its to-hit on its owner's seed (FUN_0057d9b0, ECX the owner), its damage on its own, the block,
             // avoid and evade on the struck unit's.
             const auto owner_foe = std::ranges::find_if(foes, [&](const Foe& other) { return other.monster && other.monster->id == missile.owner; });
-            // The owner is a foe only while the monsters are (Fight::world's gate); else its seed by its id.
-            d2d::rules::Rng* const owner_unit = owner_foe != foes.end() && owner_foe->seed ? owner_foe->seed : owner_seed(missile.owner);
-            // ponytail: with no owner unit FUN_005ad730 makes no record at all (its FUN_00552fd0 gate), and a trap's
-            // missile is owned by its object there; d2d's ownerless shot rolls its to-hit on the game seed.
-            auto& owner_rng = owner_unit ? *owner_unit : game_seed;
-            const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_rng, true, false, false, foe.seed,
-                                                        missile.seed ? &*missile.seed : nullptr);
-            const std::size_t records = foe.blows.size();
-            foe.take(taken, missile.owner);
-            // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).
-            if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) foe.blows.back().inferno_pct = missile.info->hit_par1;
-            if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
-            if (taken.hit && missile.info) foe.struck_by(missile.info->hit_class);
+            // The owner is a foe only while the monsters are (Fight::world's gate); else a unit d2d doesn't keep
+            // (Missile::owner_unit_seed), else its seed by its id. With no owner FUN_005ad730 makes no record at
+            // all (its FUN_00552fd0 on the missile, 0x5ad750): the unit takes nothing.
+            // ponytail: an owner d2d has dropped (a pet gone at its DT's end) is still a unit, a corpse, in
+            // game.exe; its to-hit rolls on the game seed here.
+            d2d::rules::Rng* const owner_unit = owner_foe != foes.end() && owner_foe->seed ? owner_foe->seed
+                                                : missile.owner_unit_seed                  ? missile.owner_unit_seed.get()
+                                                                                           : owner_seed(missile.owner);
+            if (owner_unit || missile.owner >= 0) {
+                const auto taken = d2d::rules::monster_blow(foe.fighter, foe.level, foe.motion(), missile.src, true, owner_unit ? *owner_unit : game_seed,
+                                                            true, false, false, foe.seed,
+                                                            missile.seed ? &*missile.seed : nullptr);
+                const std::size_t records = foe.blows.size();
+                foe.take(taken, missile.owner);
+                // Hit 55's drain goes with its record: Energy Shield charges the frame's records in order (Fight::absorb).
+                if (hit_func == 55 && !foe.monster && !foe.pet && foe.blows.size() > records) foe.blows.back().inferno_pct = missile.info->hit_par1;
+                if (taken.hit && missile.owner >= 0) foe.shot_by.push_back(missile.owner);
+                if (taken.hit && missile.info) foe.struck_by(missile.info->hit_class);
+            }
             if (missile.info && missile.info->hit_func == 19 && missile.skill >= 0) foe.marked = { missile.skill, missile.level };   // FUN_005ab110
             if (missile.info && missile.info->return_fire && missile.owner >= 0) foe.fired_by.push_back(missile.owner);
             // Hit 55 returns 2 whatever its CollideKill (FUN_005acb60): on through.

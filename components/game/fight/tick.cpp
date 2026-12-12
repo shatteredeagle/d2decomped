@@ -812,6 +812,7 @@ auto Fight::world(bool in_moor, std::uint32_t now_ms, float elapsed, const Crowd
             }, [&](int owner) -> d2d::rules::Rng* {                     // a monster shooter not among the foes: its own seed
                 const int index = monster_index(owner);
                 if (index >= 0) return &monsters[std::size_t(index)].seed;
+                if (owner >= kNpcOwner && std::size_t(owner - kNpcOwner) < level->npcs.size()) return &level->npcs[std::size_t(owner - kNpcOwner)].seed;
                 auto* pet = pet_monster(owner);
                 return pet ? &pet->seed : nullptr;
             }, [&](int owner, int rolled) { leech_shooter(owner, rolled); });

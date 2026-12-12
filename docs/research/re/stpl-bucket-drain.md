@@ -99,7 +99,7 @@ anywhere on this path, so the harness runs it natively.
   here it records the argument obj+0x14 and leaves EAX alone.
 - `FUN_0060e820` is verified by h-lists.py against encoded chains; its stand-in
   returns 0, and FUN_0060fd90 overwrites EAX with the header address at 0x60fde4
-  before branching, so the stand-in's value never reaches the caller.
+  before branching, so the stand-in's value does not reach the caller.
 
 ### The oracle
 

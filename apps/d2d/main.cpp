@@ -2294,7 +2294,7 @@ int main(int argc, char** argv) try {
     if (patch_env && *patch_env && !patch_env_file) d2d::log::warn("D2_PATCH_INSTALLER {} is not a file; using `patch =`", patch_env);
     const fs::path patch_layer = patch_env_file ? fs::path(patch_env) : fs::path(cfg["patch"]);
     // -direct's loose files may carry the tables themselves.
-    if (const auto why = options.direct ? std::string{} : d2d::install::patch_problem(data_dir, patch_layer); !why.empty()) {
+    if (const std::string why = options.direct ? std::string{} : d2d::install::patch_problem(data_dir, patch_layer); !why.empty()) {
         const auto message = std::format("d2d needs Diablo II 1.14d's data, and the install at\n{}\nisn't: {}.\n\n"
                                          "In the launcher, click \"Fix: use LODPatch_114d.exe...\" and pick Blizzard's "
                                          "1.14d patch installer, or set `patch =` in d2d.cfg to it.",

@@ -1193,11 +1193,6 @@ auto Fight::burn(std::size_t monster_index, const d2d::rules::MissileDamage& dam
         burn_roll(monster_index, damage.ehi > 0 ? damage.etype : -1, roll, now_ms, soft);
     }
 
-auto Fight::burn(std::size_t monster_index, const d2d::rules::MissileDamage& damage, std::uint32_t now_ms, bool soft) -> void {
-        const int low = std::min(damage.elo, damage.ehi), high = std::max(damage.elo, damage.ehi);
-        burn_roll(monster_index, damage.ehi > 0 ? damage.etype : -1, low > 0 ? low + rng(high - low) : 0, now_ms, soft);
-    }
-
 auto Fight::burn_roll(std::size_t monster_index, int etype, int roll, std::uint32_t now_ms, bool soft) -> void {
         static constexpr int kRes[5] = { 2, 3, 4, 5, 1 };
         if (etype < 0 || etype > 4) return;

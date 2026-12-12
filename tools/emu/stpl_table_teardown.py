@@ -194,20 +194,22 @@ def compare(rig, seed, count, mutation=None):
             struct.pack_into("<I", mem, 8, u32(obj + 8))
             struct.pack_into("<I", mem, 0xC, u32(u32(obj + 8) ^ M32))
         model = Model(mutation)
+        raw = bytearray(mem)                   # the image the emulator must start from
+        model_mem = bytearray(mem)             # the model mutates its own mirror only
         rig.log.clear()
         try:
-            eax_m = model.run(mem, obj)
+            eax_m = model.run(model_mem, obj)
             want_events = list(model.events)
         except Exception as err:  # noqa: BLE001 - a crash under the mutant is caught too
             print(f"  (case {number}: model errored: {type(err).__name__})")
             return f"case {number}: model {type(err).__name__}"
-        rig.load(mem)
+        rig.load(raw)
         try:
             eax = rig.execute()
         except Exception as err:  # noqa: BLE001 - game-side faults count as a difference too
             print(f"  (case {number}: game errored: {type(err).__name__})")
             return f"case {number}: game {type(err).__name__}"
-        want = (bytes(mem), want_events, [eax_m])
+        want = (bytes(model_mem), want_events, [eax_m])
         got = (bytes(rig.machine.read(obj, 0x60)), list(rig.log), [eax])
         if got != want:
             detail = ""

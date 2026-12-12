@@ -393,7 +393,9 @@ In d2d: `components/rules/world/shrines.hpp`, `ClientSession::operate`.
   three draws at the chest's subtile, flags 0x88; a game seed step; its
   stat init's draws), which its shots' to-hit rolls on (FUN_0057d9b0, ECX
   the owner): its one shot leaves the chest. A ring's missiles strike
-  each foe once.
+  each foe once. The shrine rolls: gem (`FUN_00582c40`) on the player's
+  unit seed (ctx +8), the exploding and poison counts (`FUN_005830e0`,
+  `FUN_00583410`) on the shrine's own (ctx +4), warping on the monster's.
 - Simplified: the fires last until a new game; trap 8's monsters stand up aware,
   without mode 8, one step apart; the variant comes from the level's
   region rows (Levels' mon list and `FUN_006510c0` not read).

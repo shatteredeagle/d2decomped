@@ -592,8 +592,9 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
         if (shrine.code == 17)
             if (const auto spot = free_spot_near(*level, crowd_now(), &actor->player, int(std::floor(actor->player.x * 5)), int(std::floor(actor->player.y * 5)), 3, 0x1c09))
                 open_portal_at((float(spot->first + 5) + 0.5f) / 5, (float(spot->second + 5) + 0.5f) / 5, now_ms);
-        if (shrine.code == 18)                                  // gem: one up, or a chipped gem at the player's feet
-            if (const auto code = d2d::rules::gem_shrine(game_data->rules, actor->character.items, rng); !code.empty())
+        // Gem (FUN_00582c40): one up, or a chipped gem at the player's feet, its rand(6) on the player's unit seed (ctx +8).
+        if (shrine.code == 18)
+            if (const auto code = d2d::rules::gem_shrine(game_data->rules, actor->character.items, actor->seed); !code.empty())
                 loot.put({ .code = code }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
         // Storm (FUN_00582da0): every live player and monster in the shrine's
         // room, when the box Arg1 subtiles about it fits inside (FUN_0065a6b0),
@@ -621,9 +622,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                     if (monster.alive() && about(monster.unit.x, monster.unit.y)) monster.hit_points = storm(monster.hit_points);
         }
         // Exploding / Poison: Arg0 .. Arg1 - 1 exploding (opm) / choking gas
-        // (gpm) potions at the player's feet (FUN_005830e0 / FUN_00583410).
+        // (gpm) potions at the player's feet (FUN_005830e0 / FUN_00583410), the
+        // count's rand on the shrine's own unit seed (ctx +4, +0x20).
         if (shrine.code == 21 || shrine.code == 22)
-            for (int count = shrine.arg0 + rng(std::max(shrine.arg1 - shrine.arg0, 0)); count > 0; --count)
+            for (int count = shrine.arg0 + object.seed(std::max(shrine.arg1 - shrine.arg0, 0)); count > 0; --count)
                 loot.put({ .code = shrine.code == 21 ? "opm" : "gpm" }, actor->player.x, actor->player.y, 1, fight.spawning.game, now_ms);
         if ((shrine.code == 19 || shrine.code == 21 || shrine.code == 22) && fight.mon_level == level)
             fight.shrine_missiles(shrine.code, object.x, object.y, int(actor->character.stats.get(kLevel)), now_ms);
@@ -651,10 +653,10 @@ auto World::operate(int npc_index, std::uint32_t now_ms, int force ) -> void {  
                 const int distance = d2d::rules::ai_distance(int(std::floor(monster.unit.x * 5)) - player_x, int(std::floor(monster.unit.y * 5)) - player_y);
                 if (distance < best_distance) { best_distance = distance; best = index; }
             }
-            if (best >= 0) {                               // FUN_005a4940: FUN_005a0760 (champions allowed), FUN_005a2120
+            if (best >= 0) {                               // FUN_005a4940: FUN_005a0760 (champions allowed), FUN_005a2120, on its own seed
                 auto& monster = fight.monsters[std::size_t(best)];
-                const auto boss = d2d::rules::roll_boss(game_data->umods, game_data->monsters.types[std::size_t(monster.type)], diff, true, rng);
-                make_boss(*game_data, monster, boss.kind, boss.mods, -1, boss.name_seed, diff, rng, fight.game_players());
+                const auto boss = d2d::rules::roll_boss(game_data->umods, game_data->monsters.types[std::size_t(monster.type)], diff, true, monster.seed);
+                make_boss(*game_data, monster, boss.kind, boss.mods, -1, boss.name_seed, diff, monster.seed, fight.game_players());
                 cues.cue_on(unit_key(kSoundOnMonster, monster.id), "object_shrine_jail", now_ms, monster.unit.x, monster.unit.y);
                 d2d::log::info("warping shrine: {} is now a {}", monster.npc.name, boss.kind == d2d::rules::Boss::champion ? "champion" : "unique");
             }

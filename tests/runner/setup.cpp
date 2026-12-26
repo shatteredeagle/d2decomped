@@ -85,6 +85,8 @@ void give(game::World& world, game::GameData& data, const setup::Give& operation
     if (loot.ground.size() == before || loot.next_id == next_before) bad("give: nothing landed: unknown item code \"" + operation.code + "\" or no ground animation");
     auto& dropped = loot.ground.back();
     dropped.item.identified = operation.identified;
+    // a gold pile keeps the "<amount> Gold" label Loot::put gave it: it has no identified state
+    if (dropped.item.code == "gld") return;
     // the cached label and colour follow the identified state, as Loot::put built them for its own default
     const auto label = game::item_label(data, dropped.item, hero.character.header.active_difficulty());
     dropped.label = d2d::tbl::colour_code(label.colour) + label.text;

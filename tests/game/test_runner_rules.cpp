@@ -125,6 +125,44 @@ int main() try {
         check(open.world().loot.ground.empty(), "a refused give leaves nothing on the ground");
     }
 
+    // The rule checks setup makes itself, on made-up data: each is refused before anything changes.
+    {
+        d2d::test::TestData fixtures;
+        fixtures.data.rules.item_info["hax"].flippy = "axe";   // a known code, so only the quality can refuse the give
+        WorldSession open(scenario, std::move(fixtures.data), open_level());
+        const auto fresh = open.state_hash();
+        for (const int quality : { 0, 9, -1 })
+            check(throws<ScenarioError>([&] { open.apply_setup(setup::Give{ "hax", quality }); }), "give: a quality outside 1..8 is refused");
+        check(throws<ScenarioError>([&] { open.apply_setup(setup::SetPoints{ -2, 0 }); }), "set_points: a stat value below -1 is refused");
+        check(throws<ScenarioError>([&] { open.apply_setup(setup::SetPoints{ 0, -2 }); }), "set_points: a skill value below -1 is refused");
+        for (const int flags : { -1, 0x10000 })
+            check(throws<ScenarioError>([&] { open.apply_setup(setup::Quest{ 1, flags }); }), "quest: flags that do not fit 16 bits are refused");
+        for (const int quest : { -1, 1000 })
+            check(throws<ScenarioError>([&] { open.apply_setup(setup::Quest{ quest, 1 }); }), "quest: a quest word outside the table is refused");
+        check(open.state_hash().fnv == fresh.fnv && !open.sealed(), "the refused setup calls changed nothing and left the session open");
+    }
+
+    // A gold pile keeps the "<amount> Gold" label Loot::put built (no identified state to rebuild it from).
+    {
+        d2d::test::TestData fixtures;
+        fixtures.data.rules.item_info["gld"].flippy = "gold";
+        fixtures.data.rules.item_info["hax"].flippy = "axe";
+        WorldSession open(scenario, std::move(fixtures.data), open_level());
+        open.apply_setup(setup::Give{ "gld" });
+        const auto& pile = open.world().loot.ground.back();
+        check(pile.item.code == "gld" && pile.gold > 0 && pile.label == std::to_string(pile.gold) + " Gold", "a given gold pile keeps its \"<amount> Gold\" label");
+    }
+
+    // The live character is the scenario's: class, name and hardcore bit (World::take_character copies the header).
+    {
+        Scenario hardcore = scenario;
+        hardcore.hero_class = 2; hardcore.hero_name = "Pally"; hardcore.hardcore = true;
+        WorldSession made = make_session(hardcore);
+        const auto& header = made.world().lead().character.header;
+        check(header.cls == 2 && header.name == "Pally" && header.hardcore(), "the live header carries the scenario's class, name and hardcore bit");
+        check(!make_session(scenario).world().lead().character.header.hardcore(), "a softcore scenario is not hardcore");
+    }
+
     // The driver stops the run (orders returns false), and a player that is not in the game is an error that names the tick.
     {
         WorldSession stopping = make_session(scenario);

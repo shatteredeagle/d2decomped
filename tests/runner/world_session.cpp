@@ -54,7 +54,9 @@ WorldSession::WorldSession(const Scenario& scenario, game::GameData data, std::u
     if (!level) throw ScenarioError("start.level: no level given");
     data_->levels[level->id] = std::move(start);
     game::NewCharacter bare;
-    bare.header.status = std::uint8_t(scenario.expansion ? 0x20 : 0);
+    bare.header.status = std::uint8_t((scenario.expansion ? 0x20 : 0) | (scenario.hardcore ? 0x04 : 0));   // as new_character sets them
+    bare.header.cls = std::uint8_t(scenario.hero_class);
+    bare.header.name = scenario.hero_name;
     start_world(scenario, bare, level);
 }
 

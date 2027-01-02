@@ -15,6 +15,7 @@
 #include "npc.hpp"
 
 #include <level_ids.hpp>
+#include <melee_reach.hpp>
 #include <monsters.hpp>
 
 #include <algorithm>
@@ -175,18 +176,36 @@ struct Act4Ai : ThinkCtx {
     // FUN_005e8f20 / FUN_005fbdd0 still count them in players_looked.
     // Baal and his clone (FUN_005fcfe0 / FUN_005fd210) pass point = nullptr to
     // FUN_005fbdd0 (point_far 0x4b).
+    // The reach, the score's and the fallback's, is FUN_00622c40(him, unit, 0) (FUN_005e8530 0x5e8545,
+    // FUN_005fbb00 0x5fbb14; FUN_005e8f20 0x5e910e, FUN_005fbdd0 0x5fbf96, extra the loop's register, 0):
+    // within MeleeRng + 1 with no wall of mask 0x804 on the line, at 0 or less always, a tentacle or its
+    // head under MeleeRng + 8 (tools/emu/boss_chooser_reach.py). ai.cpp's in_melee is the same test, file-local
+    // there, so the tentacle rows and the mon_bin lookup are repeated here on purpose.
     struct ChooserResult { Foe* target = nullptr; int score = 0; int looked = 0; };
     ChooserResult eval_chooser(int point_far) const {
         const bool baal_score = point_far == 0x4b;   // FUN_005fbb00 vs Diablo's FUN_005e8530
         const bool use_point = !baal_score && monster.has_point;
         const auto wall = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x04); };
+        const auto wall804 = [&](int at_x, int at_y) { return level.blocked((float(at_x) + 0.5f) / 5, (float(at_y) + 0.5f) / 5, 0x804); };
+        const auto bin_row = [&](std::size_t bin_id) -> int {
+            if (bin_id < game_data.mon_bin.size()) return int(game_data.mon_bin[bin_id]);
+            return game_data.mon_bin.empty() ? int(bin_id) : -1;
+        };
+        const auto in_reach = [&](const Foe& foe) {
+            const int foe_x = subtile(foe.x), foe_y = subtile(foe.y);
+            const int type = foe.monster ? foe.monster->type : -1;
+            const int base = type >= 0 && std::size_t(type) < game_data.monsters.types.size() ? game_data.monsters.types[std::size_t(type)].base : -1;
+            const bool tentacle = base >= 0 && (base == bin_row(0x102) || base == bin_row(0x105));
+            return d2d::rules::melee_reach(d2d::rules::unit_distance(foe_x - x, foe_y - y, type_info.size, foe.size), type_info.melee_rng, tentacle, 0,
+                                           [&] { return d2d::rules::sight_blocked(x, y, type_info.size, foe_x, foe_y, foe.size, wall804); });
+        };
         const int point_x = monster.has_point ? monster.point_x : x, point_y = monster.has_point ? monster.point_y : y;
         const auto value = [&](const Foe& foe) {
             const int foe_x = subtile(foe.x), foe_y = subtile(foe.y);
             if (!foe.alive && !foe.pet && !foe.monster) return 0;
             if (foe.monster && (foe.monster->type < 0 || std::size_t(foe.monster->type) >= game_data.monsters.types.size())) return 0;
             if ((foe.monster || foe.pet) && foe.threat <= 1) return 0;
-            const bool reach = d2d::rules::unit_distance(foe_x - x, foe_y - y, type_info.size, foe.size) <= type_info.melee_rng + 1;
+            const bool reach = in_reach(foe);
             const bool line = !d2d::rules::sight_blocked(x, y, type_info.size, foe_x, foe_y, foe.size, wall);
             const bool point_bonus = use_point
                                   && d2d::rules::point_apart(x - point_x, y - point_y, (type_info.size >> 1) + 1) > point_far
@@ -229,7 +248,7 @@ struct Act4Ai : ThinkCtx {
             }
         }
         if (spare && d2d::rules::ai_distance(subtile(spare->x) - x, subtile(spare->y) - y) < 5
-            && (!top || d2d::rules::unit_distance(subtile(top->x) - x, subtile(top->y) - y, type_info.size, top->size) > type_info.melee_rng + 1)) {
+            && (!top || !in_reach(*top))) {
             const bool path = top && !d2d::rules::monster_path(x, y, subtile(top->x), subtile(top->y), true, [&](int at_x, int at_y) {
                 const float centre_x = (float(at_x) + 0.5f) / 5, centre_y = (float(at_y) + 0.5f) / 5;
                 return level.unit_blocked(centre_x, centre_y, unit.shape) || crowd.at(centre_x, centre_y, &unit); }).empty();

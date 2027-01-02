@@ -78,6 +78,19 @@ constexpr Pin kPins[] = {
     { "19 30 30 36 30 2 0 3 0", false, Kind::player, true, 0 },           // past it, no path: the neutral
     { "30 30 30 33 30 3 0 3 0", false, Kind::tentacle_head, false, 2 },   // a tentacle head side by side
     { "31 30 30 33 30 3 0 3 0", false, Kind::tentacle, true, 1 },         // the fallback: a tentacle in reach is kept
+    { "20 30 30 35 30 2 0 3 1 33 30 2048", false, Kind::good, false, 1 }, // a wall of mask 0x800 on the line: out of reach, line clear
+    { "21 30 30 35 30 2 0 3 1 33 30 4", false, Kind::good, false, 0 },    // a missile wall (4) on the line: neither
+    { "22 30 30 35 30 2 0 3 1 33 30 2048", false, Kind::player, false, 1 },
+    { "23 30 30 35 30 2 0 3 1 33 30 2048", false, Kind::pet, false, 1 },
+    { "24 30 30 35 30 2 0 3 1 33 30 2048", true, Kind::good, false, 1 },
+    { "25 30 30 37 30 3 0 3 0", false, Kind::tentacle, false, 2 },        // a tentacle 7 off: within MeleeRng + 8
+    { "26 30 30 36 30 3 0 3 1 33 30 4", false, Kind::tentacle, false, 2 },  // ... behind a wall: no line asked
+    { "27 30 30 35 30 2 0 3 1 33 30 2048", false, Kind::player, true, 0 },  // the fallback: a wall on the line, the neutral
+    { "28 30 30 35 30 2 0 3 1 33 30 4", true, Kind::good, false, 0 },     // Baal, a missile wall on the line
+    { "29 30 30 37 37 3 0 3 0", false, Kind::tentacle, false, 2 },        // a tentacle 7 across, 7 down: MeleeRng + 7 exactly
+    { "32 30 30 37 30 3 0 3 0", false, Kind::tentacle_head, false, 2 },   // a tentacle head 7 off: 0x105 as 0x102
+    { "33 30 30 37 30 3 0 3 0", false, Kind::tentacle, true, 1 },         // the fallback: a tentacle 7 off is in reach, kept
+    { "34 30 30 37 37 3 0 3 0", false, Kind::tentacle_head, true, 1 },    // ... a head at MeleeRng + 7 exactly too
 };
 
 // The centre of a subtile, in cells.

@@ -498,7 +498,16 @@ when it's within 5 of him (FUN_005dc530), the best isn't in reach
 (FUN_00622c40) and a path to it (FUN_00648b90, type 2, FUN_00649970)
 fails (FUN_00648780), the fallback is the target. It returns how many it
 looked at (the chooser's players_looked) and the best score. d2d:
-`ai/act4.cpp` chooser_pick. FUN_00625480 reads the same stats off a pet or monster: its
+`ai/act4.cpp` chooser_pick. Both reaches, the score's and the fallback's,
+are FUN_00622c40(him, unit, 0): the score's at 0x5e8545 (Baal's
+FUN_005fbb00 0x5fbb14), the fallback's at 0x5e910e (FUN_005fbdd0 0x5fbf96;
+the pushed extra is the list loop's register, 0 once it ends). So a unit
+is in reach within MeleeRng + 1 (MonStats2 MeleeRng 3 for diablo,
+baalcrab and baalclone) with no wall of mask 0x804 on the line, at 0 or less always,
+and a tentacle or its head under MeleeRng + 8; a wall of 0x800 alone
+leaves the score's clear line (mask 4). tools/emu/boss_chooser_reach.py
+runs both scores on a wall map against the real chooser
+(tests/game/test_boss_chooser_reach.cpp). FUN_00625480 reads the same stats off a pet or monster: its
 resists raw (a merc's base + gear, no penalty), and its aura is its right
 skill (FUN_005701b0 → FUN_00643c50: a merc's FUN_005e4d30, a summon's
 FUN_005c4470, Aura Enchanted's FUN_005a1650, Duriel's Holy Freeze), the

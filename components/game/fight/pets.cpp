@@ -1085,57 +1085,70 @@ auto Fight::pet_crowd(const Pet& pet) const -> int {
         return crowd;
 }
 
+namespace {
+
+// pet_nears' search round a searcher standing at `spot` (SizeX `size`), `live` when FUN_005541b0 passes it
+// (FUN_005dcf70 0x5dcf85): NecroPet's think also searches round its owner (FUN_005dd7f0 at 0x5e492a).
+Fight::PetNears nears_round(Fight& fight, const UnitState& spot, bool live, int size, bool need_sight, bool ordered) {
+    const auto& game_data = *fight.game_data;
+    const auto& level = *fight.level;
+    const auto& monsters = fight.monsters;
+    const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
+    const auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
+    const bool town = d2d::rules::level_ids::is_town(level.id);
+    const int pet_x = sub(spot.x), pet_y = sub(spot.y);
+    const auto wall = [&](int at_x, int at_y) { return level.blocked(centre(at_x), centre(at_y), 0x04); };
+    Fight::PetNears out;
+    for (Fight::Hero* other : fight.heroes)
+        if (fight.may_strike(*other)) out.players.push_back(other);
+    if (!live) return out;                  // FUN_005dcf70 0x5dcf85: FUN_005541b0 on the searcher
+    const auto entry_of = [&](std::size_t index) {
+        if (index < monsters.size()) {
+            const auto& other = monsters[index];
+            if (other.type < 0 || std::size_t(other.type) >= game_data.monsters.types.size())
+                return d2d::rules::NearFoe{ .monster = true, .dead = true, .skip = true };
+            const auto& other_type = game_data.monsters.types[std::size_t(other.type)];
+            const int foe_x = sub(other.unit.x), foe_y = sub(other.unit.y);
+            d2d::rules::NearFoe entry{ d2d::rules::near_distance(foe_x - pet_x, foe_y - pet_y, other_type.size), other.align, other_type.threat,
+                                       false, true, !mode_attackable(other), town };   // FUN_005dca70: FUN_005541b0 + unit flag 0x4
+            entry.blocked = need_sight && entry.distance <= 0x23 && d2d::rules::sight_blocked(foe_x, foe_y, other_type.size, pet_x, pet_y, size, wall);
+            return entry;
+        }
+        const auto& player = out.players[index - monsters.size()]->player;
+        const int foe_x = sub(player.x), foe_y = sub(player.y);
+        d2d::rules::NearFoe entry{ d2d::rules::near_distance(foe_x - pet_x, foe_y - pet_y, 2), 2, 14, false, false, false, town };
+        entry.hostile = true;
+        entry.blocked = need_sight && entry.distance <= 0x23 && d2d::rules::sight_blocked(foe_x, foe_y, 2, pet_x, pet_y, size, wall);
+        return entry;
+    };
+    if (ordered) {
+        std::vector<int> rooms;
+        for (const auto& [room_level, near_room] : near_rooms(game_data, level, spot.x, spot.y))
+            if (room_level == &level) rooms.push_back(near_room);
+        fight.restamp();                                             // the lists as they stand now (FUN_0064c2c0 re-files a unit as it changes rooms)
+        std::vector<d2d::rules::RoomUnit> listed;
+        listed.reserve(monsters.size() + out.players.size());
+        for (const auto& other : monsters) listed.push_back({ room_of(level, other.unit.x, other.unit.y), true, other.unit.room_stamp });
+        for (const Fight::Hero* other : out.players) listed.push_back({ room_of(level, other->player.x, other->player.y), true, other->player.room_stamp });
+        out.near_of = d2d::rules::room_order(listed, rooms);
+    } else {
+        out.near_of.resize(monsters.size() + out.players.size());
+        for (std::size_t index = 0; index < out.near_of.size(); ++index) out.near_of[index] = int(index);
+    }
+    out.nears.reserve(out.near_of.size());
+    for (const int index : out.near_of) out.nears.push_back(entry_of(std::size_t(index)));
+    return out;
+}
+
+}  // namespace
+
 // FUN_005dd0b0 mode 5 over the near rooms' units (its enemy test FUN_005dca70 -> FUN_00554200): the
 // monsters, and each player the owner is hostile to, as a revived pet's (pets_turn): FUN_00554200 takes the
 // pet to its owner, two players enemies by the owner's relation bit 8 (may_strike). A player is size 2
 // (FUN_00620510) and threat 14 (FUN_005dc920); players sit in the rooms' lists with the monsters, so
 // `ordered` takes them all in those lists' order (room_order), as a monster's own search does.
 auto Fight::pet_nears(const Monster& searcher, int size, bool need_sight, bool ordered) -> PetNears {
-        const auto sub = [](float cells) { return int(std::floor(cells * 5)); };
-        const auto centre = [](int subtile) { return (float(subtile) + 0.5f) / 5; };
-        const bool town = d2d::rules::level_ids::is_town(level->id);
-        const int pet_x = sub(searcher.unit.x), pet_y = sub(searcher.unit.y);
-        const auto wall = [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x04); };
-        PetNears out;
-        for (Hero* other : heroes)
-            if (may_strike(*other)) out.players.push_back(other);
-        if (!mode_live(searcher)) return out;   // FUN_005dcf70 0x5dcf85: FUN_005541b0 on the searcher
-        const auto entry_of = [&](std::size_t index) {
-            if (index < monsters.size()) {
-                const auto& other = monsters[index];
-                if (other.type < 0 || std::size_t(other.type) >= game_data->monsters.types.size())
-                    return d2d::rules::NearFoe{ .monster = true, .dead = true, .skip = true };
-                const auto& other_type = game_data->monsters.types[std::size_t(other.type)];
-                const int foe_x = sub(other.unit.x), foe_y = sub(other.unit.y);
-                d2d::rules::NearFoe entry{ d2d::rules::near_distance(foe_x - pet_x, foe_y - pet_y, other_type.size), other.align, other_type.threat,
-                                           false, true, !mode_attackable(other), town };   // FUN_005dca70: FUN_005541b0 + unit flag 0x4
-                entry.blocked = need_sight && entry.distance <= 0x23 && d2d::rules::sight_blocked(foe_x, foe_y, other_type.size, pet_x, pet_y, size, wall);
-                return entry;
-            }
-            const auto& player = out.players[index - monsters.size()]->player;
-            const int foe_x = sub(player.x), foe_y = sub(player.y);
-            d2d::rules::NearFoe entry{ d2d::rules::near_distance(foe_x - pet_x, foe_y - pet_y, 2), 2, 14, false, false, false, town };
-            entry.hostile = true;
-            entry.blocked = need_sight && entry.distance <= 0x23 && d2d::rules::sight_blocked(foe_x, foe_y, 2, pet_x, pet_y, size, wall);
-            return entry;
-        };
-        if (ordered) {
-            std::vector<int> rooms;
-            for (const auto& [room_level, near_room] : near_rooms(*game_data, *level, searcher.unit.x, searcher.unit.y))
-                if (room_level == level) rooms.push_back(near_room);
-            restamp();                                               // the lists as they stand now (FUN_0064c2c0 re-files a unit as it changes rooms)
-            std::vector<d2d::rules::RoomUnit> listed;
-            listed.reserve(monsters.size() + out.players.size());
-            for (const auto& other : monsters) listed.push_back({ room_of(*level, other.unit.x, other.unit.y), true, other.unit.room_stamp });
-            for (const Hero* other : out.players) listed.push_back({ room_of(*level, other->player.x, other->player.y), true, other->player.room_stamp });
-            out.near_of = d2d::rules::room_order(listed, rooms);
-        } else {
-            out.near_of.resize(monsters.size() + out.players.size());
-            for (std::size_t index = 0; index < out.near_of.size(); ++index) out.near_of[index] = int(index);
-        }
-        out.nears.reserve(out.near_of.size());
-        for (const int index : out.near_of) out.nears.push_back(entry_of(std::size_t(index)));
-        return out;
+        return nears_round(*this, searcher.unit, mode_live(searcher), size, need_sight, ordered);
     }
 
 // A pet's ranged shot (Pet::ranged, its variant's row) from where it stands at (at_x, at_y): the owner's
@@ -1189,7 +1202,10 @@ auto Fight::pet_foe_unit(const Pet& pet, int& size) const -> const UnitState* {
 // is hostile to (pet_nears; rules::search_near:
 // a threat of 2 or more first, else the rest, within 0x23), sight needed
 // in a preset room that isn't Outdoors, or once after a walk at a foe found
-// no path (flag 0x40); its melee think_melee, its line FUN_005dc640.
+// no path (flag 0x40); its melee think_melee, its line FUN_005dc640. The think
+// searches round its owner first (0x5e492a: the primary only, taking flag
+// 0x40), and goes for that foe when its own is over 6 off
+// (rules::necropet_foe; tools/emu/necropet_owner_foe.py).
 // A teleport is room_teleport (mode 3).
 // The crowd is pet_crowd's. The search walks the near rooms' units in their
 // lists' order (room_order); the owner's path target and planned target
@@ -1205,21 +1221,39 @@ auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const C
         if (pet_walking(pet, now_ms, elapsed, crowd)) return;
         const int pet_x = sub(unit.x), pet_y = sub(unit.y), size = std::max(type_info.size, 1);
         const bool town = d2d::rules::level_ids::is_town(level->id);
-        // The foe (FUN_005dd7f0 -> FUN_005dd0b0 mode 5).
-        const int room = room_of(*level, unit.x, unit.y);
-        const auto* in_room = room >= 0 && std::size_t(room) < level->rooms.size() ? &level->rooms[std::size_t(room)] : nullptr;   // the camp has none
-        const bool indoor = in_room && in_room->kind == 2
-            && !(std::size_t(in_room->def) < game_data->prest_outdoors.size() && game_data->prest_outdoors[std::size_t(in_room->def)]);
-        const bool need_sight = std::exchange(monster.force_sight, false) || indoor;
+        // The foes (FUN_005dd7f0 -> FUN_005dd0b0 mode 5), first round the owner (0x5e492a), then round the pet
+        // (FUN_005dde50 at 0x5e495d). A room needs sight when it's a preset one that isn't Outdoors (FUN_0061aa40).
+        const auto indoor_at = [&](const UnitState& spot) {
+            const int room = room_of(*level, spot.x, spot.y);
+            const auto* in_room = room >= 0 && std::size_t(room) < level->rooms.size() ? &level->rooms[std::size_t(room)] : nullptr;   // the camp has none
+            return in_room && in_room->kind == 2
+                && !(std::size_t(in_room->def) < game_data->prest_outdoors.size() && game_data->prest_outdoors[std::size_t(in_room->def)]);
+        };
+        // The owner's search (a player's alignment is 2: FUN_005348c0 0x534956) takes mode 5's primary only
+        // (FUN_005dd510 0x5dd51a says no to a player searcher's secondary). It clears AI flag 0x40 (force_sight,
+        // 0x5dd831) before the pet's own search, unless the owner stands in no room (it returns at 0x5dd811).
+        const bool forced = std::exchange(monster.force_sight, false);
+        const bool owner_in_room = room_of(*level, actor->player.x, actor->player.y) >= 0;
+        const bool owner_sight = forced || indoor_at(actor->player);
+        constexpr int kPlayerSize = 2;
+        const auto owner_search = owner_in_room ? nears_round(*this, actor->player, !dead(), kPlayerSize, owner_sight, true) : PetNears{};
+        const int owner_pick = d2d::rules::search_near(owner_search.nears, 2, owner_sight).target;
+        const bool need_sight = (forced && !owner_in_room) || indoor_at(unit);
         // FUN_005dd0b0 (mode 5; the Shadow Master's mode 1) over its near rooms' units in their lists' order: a unit
         // outside those isn't seen (pet_nears).
         const auto search = pet_nears(monster, size, need_sight, true);
         const auto pick = d2d::rules::search_near(search.nears, 2, need_sight);
         const int picked = pick.target >= 0 ? pick.target : pick.second;
-        const int found_unit = picked >= 0 ? search.near_of[std::size_t(picked)] : -1;
-        Hero* const found_player = found_unit >= int(monsters.size()) ? search.players[std::size_t(found_unit) - monsters.size()] : nullptr;
-        const int found = found_player ? -1 : found_unit;          // a monster's index
-        const UnitState* found_at = found_player ? &found_player->player : found >= 0 ? &monsters[std::size_t(found)].unit : nullptr;
+        // A found unit: a monster's index, else one of the players its owner is hostile to.
+        struct Found { int monster = -1; Hero* player = nullptr; const UnitState* at = nullptr; };
+        const auto found_of = [&](const PetNears& nears, int index) {
+            const int near_unit = index >= 0 ? nears.near_of[std::size_t(index)] : -1;
+            Found out;
+            if (near_unit >= int(monsters.size())) { out.player = nears.players[std::size_t(near_unit) - monsters.size()]; out.at = &out.player->player; }
+            else if (near_unit >= 0) { out.monster = near_unit; out.at = &monsters[std::size_t(near_unit)].unit; }
+            return out;
+        };
+        const Found own = found_of(search, picked), owners = found_of(owner_search, owner_pick);
         // State 0x3c is decrepify: a monster's Decrepify on the pet (pet.curse).
         const auto* curse = game_data->skills.get(pet.curse.skill);
         const bool slowed = curse && now_ms < pet.curse.until && curse->auratarget == "decrepify";
@@ -1230,14 +1264,26 @@ auto Fight::necropet_turn(Pet& pet, std::uint32_t now_ms, float elapsed, const C
                                   .town = town, .velocity = type_info.velocity, .run = type_info.run, .slowed = slowed };
         view.pets = int(std::ranges::count_if(actor->pets, [](const Pet& other) { return other.monster.alive(); }));
         view.crowd = pet_crowd(pet);
-        if (found_at) {
+        const auto line_clear = [&](int foe_x, int foe_y) {
+            return d2d::rules::pet_line_clear(pet_x, pet_y, size, foe_x, foe_y, [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
+        };
+        if (own.at) {
             view.foe = true;
-            view.foe_x = sub(found_at->x); view.foe_y = sub(found_at->y);
+            view.foe_x = sub(own.at->x); view.foe_y = sub(own.at->y);
             view.foe_distance = pick.target >= 0 ? pick.best : pick.second_best;
-            view.foe_melee = think_melee(*game_data, level, monster, *found_at, found_player ? -1 : monsters[std::size_t(found)].type);
-            view.clear = d2d::rules::pet_line_clear(pet_x, pet_y, size, view.foe_x, view.foe_y,
-                                                    [&](int at_x, int at_y) { return level->blocked(centre(at_x), centre(at_y), 0x805); });
+            view.foe_melee = think_melee(*game_data, level, monster, *own.at, own.player ? -1 : monsters[std::size_t(own.monster)].type);
+            view.clear = line_clear(view.foe_x, view.foe_y);
         }
+        if (owners.at) {
+            view.owner_foe = true;
+            view.owner_foe_x = sub(owners.at->x); view.owner_foe_y = sub(owners.at->y);
+            view.owner_foe_clear = line_clear(view.owner_foe_x, view.owner_foe_y);
+        }
+        // The foe the think goes for (necropet_foe); the melee flag stays the pet's own search's (0x5e49de).
+        const Found& chosen = d2d::rules::necropet_foe(view) == d2d::rules::NecroFoe::owners ? owners : own;
+        const int found = chosen.monster;
+        Hero* const found_player = chosen.player;
+        const UnitState* const found_at = chosen.at;
         auto area_at = [&](int from_x, int from_y, int x, int y) { return int(area_id_at(*game_data, *level, centre(from_x), centre(from_y), centre(x), centre(y))); };   // FUN_0061b130
         std::vector<std::pair<float, float>> route;
         auto try_move = [&](const d2d::rules::MercMove& move) {

@@ -54,6 +54,11 @@ constexpr Pin kPins[] = {
     { "8 99 10 30 40 30 1 0 1 48 30 1 10 0", -1 },                         // the owner's 0x24 from the pet: none
     { "14 99 30 41 19 27 1 0 1 22 43 2 0 1 25 43 4", 0 },                  // a missile wall, no sight needed: its own
     { "15 99 30 41 19 27 0 0 1 22 43 2 0 1 25 43 4", -1 },                 // the same indoors: out of sight, none
+    { "16 99 30 30 20 30 1 0 2 39 30 2 10 17 30 2 10 0", 1 },              // its own 7 off: the owner's
+    { "6 99 30 30 20 30 1 0 2 42 30 2 10 16 30 2 10 0", 1 },               // its own 10 off: the owner's
+    { "7 99 10 30 40 30 1 0 1 47 30 1 10 0", 0 },                          // the owner's 0x23 from the pet, its own search's out
+    { "10 99 30 30 20 30 1 0 1 40 30 2 1 0", -1 },                         // its own 8 off of threat 1: the owner's takes none
+    { "12 99 30 41 19 27 1 1 1 22 43 2 0 1 25 43 4", 0 },                  // flag 0x40 goes to the owner's search: no sight
 };
 
 // The centre of a subtile, in cells.

@@ -26,9 +26,11 @@ namespace d2d::rules {
 // FUN_00554ea0). `pets`: how many pets the owner has (FUN_00574f40);
 // `crowd`: how many of them, the merc too, stand within 2 of this one
 // (FUN_005e3900; Fight::pet_crowd).
-// `velocity` / `run`: MonStats. The foe (FUN_005dd7f0): its spot, the
-// search's distance and whether it's in melee (FUN_00622c40), `ignored`
-// its +0xc4 bit 30; `clear` a line to it (FUN_005dc640).
+// `velocity` / `run`: MonStats. The foe (FUN_005dd7f0 round the pet): its
+// spot, the search's distance and whether it's in melee (FUN_00622c40);
+// `clear` a line to it (FUN_005dc640). The owner's foe (NecroPet's
+// FUN_005dd7f0 round the owner): its spot, `ignored` its +0xc4 bit 30,
+// `owner_foe_clear` a line from the pet to it.
 struct PetView {
     int x = 0, y = 0, size = 1;
     int owner_x = 0, owner_y = 0, owner_mode = 1, cur_x = 0, cur_y = 0, end_x = 0, end_y = 0;
@@ -38,6 +40,8 @@ struct PetView {
     int velocity = 0, run = 0;
     bool foe = false, foe_melee = false, foe_ignored = false, clear = true;
     int foe_x = 0, foe_y = 0, foe_distance = 0;
+    bool owner_foe = false, owner_foe_clear = true;
+    int owner_foe_x = 0, owner_foe_y = 0;
     bool slowed = false;   // state 0x3c (Decrepify): FUN_005deeb0 downgrades a run to a walk
 };
 
@@ -213,12 +217,23 @@ private:
     TryMove& try_move_;
 };
 
+// Which foe NecroPet's think goes for (FUN_005e4830 0x5e4962..0x5e498f): the
+// pet's own search's (FUN_005dde50 at 0x5e495d, within 0x18) when it is 6 or
+// nearer; else the owner's search's (FUN_005dd7f0 at 0x5e492a, not bit 30)
+// when under 0x24 of the pet by merc_gap (FUN_005dc380); else none
+// (tools/emu/necropet_owner_foe.py runs the think with both searches).
+enum class NecroFoe { none, own, owners };
+[[nodiscard]] inline NecroFoe necropet_foe(const PetView& view) {
+    if (view.foe && view.foe_distance <= 6) return NecroFoe::own;
+    if (view.owner_foe && !view.foe_ignored && merc_gap(view.x, view.y, view.size, view.owner_foe_x, view.owner_foe_y) < 0x24) return NecroFoe::owners;
+    return NecroFoe::none;
+}
+
 // The think (FUN_005e4cf0 → FUN_005e4830; +0x14 is only set by a talk, so
 // FUN_005e4ac0 never runs for a pet). Over 50 from the owner: a teleport;
 // 29 or over: after the owner (FUN_005e3ea0 mode 0) at MonStats Run x 100 /
 // Velocity - 100 % pace (100 when that's over 99 or Velocity is 0). Else
-// the foe: one within 24 the search found that's 6 or nearer, else any it
-// found under 36 by merc_gap (not bit 30); none without a clear line. A
+// the foe necropet_foe picks; none without a clear line to it. A
 // step of its seed % 100 under 15 lets it stay put instead of following
 // (and adds a subtile of reach). Then FUN_005e45d0 decides whether to follow;
 // if not: with a foe outside town, in melee 80 in 100 a swing (else stand
@@ -237,9 +252,9 @@ PetAct necropet_think(const PetView& view, Rng& seed, AreaAt&& area_at, TryMove&
     if (gap > 0x32) { brain.follow(3, false, 0, 0); return brain.act; }
     const int pct = view.velocity < 1 || view.run * 100 / view.velocity - 100 > 99 ? 100 : view.run * 100 / view.velocity - 100;
     if (gap >= 0x1d) { brain.follow(0, false, pct, 0); return brain.act; }
-    bool foe = view.foe && view.foe_distance <= 0x18;
-    if (!foe || view.foe_distance > 6) foe = view.foe && !view.foe_ignored && merc_gap(pet_x, pet_y, view.size, view.foe_x, view.foe_y) < 0x24;
-    if (!view.clear) foe = false;
+    const auto which = necropet_foe(view);
+    const bool foe = which == NecroFoe::own ? view.clear : which == NecroFoe::owners && view.owner_foe_clear;
+    const int foe_x = which == NecroFoe::owners ? view.owner_foe_x : view.foe_x, foe_y = which == NecroFoe::owners ? view.owner_foe_y : view.foe_y;
     const bool stay = seed.next() % 100 <= 14;
     if (brain.decide(foe, view.foe && view.foe_melee, stay, stay ? 8 : 7)) return brain.act;
     if (foe && !view.town) {
@@ -249,7 +264,7 @@ PetAct necropet_think(const PetView& view, Rng& seed, AreaAt&& area_at, TryMove&
         }
         brain.pace(0, 0, 0xc);
         brain.pace(0xd, 0, 0);
-        if (brain.set_out(view.foe_x, view.foe_y, kMonsterWalk, PetUnit::foe)) return brain.act;
+        if (brain.set_out(foe_x, foe_y, kMonsterWalk, PetUnit::foe)) return brain.act;
         if (seed.next() % 100 < 0x46) brain.wander(pet_x, pet_y, 4);
         else brain.stand(10);
         brain.act.unreachable = true;

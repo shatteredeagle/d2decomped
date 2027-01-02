@@ -268,7 +268,9 @@ int main() try {
                         .owner_mode = entry.owner_mode, .cur_x = 5000 + entry.cur_x, .cur_y = 5000 + entry.cur_y, .end_x = 5000 + entry.end_x, .end_y = 5000 + entry.end_y,
                         .cursor = entry.cursor, .arrive_x = 5000 + entry.arrive_x, .arrive_y = 5000 + entry.arrive_y, .pets = entry.pets, .crowd = entry.crowd,
                         .town = entry.town != 0, .velocity = entry.velocity, .run = entry.run, .foe = entry.foe != 0, .foe_melee = entry.melee != 0,
-                        .foe_ignored = entry.ignored != 0, .clear = entry.clear != 0, .foe_x = 5000 + entry.foe_x, .foe_y = 5000 + entry.foe_y, .foe_distance = entry.distance };
+                        .foe_ignored = entry.ignored != 0, .clear = entry.clear != 0, .foe_x = 5000 + entry.foe_x, .foe_y = 5000 + entry.foe_y, .foe_distance = entry.distance,
+                        // necropet.py hands both searches (round the owner, round the pet) the one foe.
+                        .owner_foe = entry.foe != 0, .owner_foe_clear = entry.clear != 0, .owner_foe_x = 5000 + entry.foe_x, .owner_foe_y = 5000 + entry.foe_y };
                     for (std::size_t k = 0; k < view.ring.size(); ++k) view.ring[k] = { 5000 + entry.ring[k].first, 5000 + entry.ring[k].second };
                     d2d::rules::Rng seed;
                     seed.low = entry.low; seed.high = entry.high;

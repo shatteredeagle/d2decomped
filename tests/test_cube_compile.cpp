@@ -117,7 +117,7 @@ std::string run_case(const d2d::rules::Tables& tables, const std::string& line) 
         }
         return std::to_string(ret) + ':' + std::to_string(input.flags) + ':' + std::to_string(item_id) + ':'
                + std::to_string(input.named) + ':' + std::to_string(input.quality) + ':'
-               + std::to_string(std::uint8_t(input.qty));
+               + std::to_string(input.qty);
     }
 
     if (kind == "out") {
@@ -143,7 +143,7 @@ std::string run_case(const d2d::rules::Tables& tables, const std::string& line) 
         };
         return std::to_string(ret) + ':' + std::to_string(output.flags) + ':' + std::to_string(item_id) + ':'
                + std::to_string(output.named) + ':' + std::to_string(output.quality) + ':'
-               + std::to_string(std::uint8_t(output.qty)) + ':' + std::to_string(output.kind) + ':'
+               + std::to_string(output.qty) + ':' + std::to_string(output.kind) + ':'
                + std::to_string(std::uint8_t(output.ilvl)) + ':' + std::to_string(pre_at(0)) + ','
                + std::to_string(pre_at(1)) + ',' + std::to_string(pre_at(2)) + ':' + std::to_string(suf_at(0)) + ','
                + std::to_string(suf_at(1)) + ',' + std::to_string(suf_at(2));

@@ -330,6 +330,8 @@ class Harness:
 
     def _write_text(self, text):
         raw = text.encode("latin1") + b"\x00"
+        if len(raw) > 0x200:
+            raise ValueError(f"text exceeds 0x200-byte str_buf ({len(raw)} bytes)")
         self.e.mu.mem_write(self.str_buf, raw)
         return self.str_buf
 

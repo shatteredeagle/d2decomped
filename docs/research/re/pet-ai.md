@@ -71,11 +71,24 @@ uv run --no-sync --project tools/emu python tools/emu/ai_necropet_owner_distance
    teleport into the owner's room). 29 or over: mode 0, at pace
    MonStats Run (+0x34) × 100 / Velocity (+0x32) − 100 (100 when that's
    over 99 or Velocity < 1; it can be negative).
-3. The foe: `FUN_005dd7f0` (for a good monster: mode 5, the primary else
-   the secondary) — dropped when its +0xc4 bit 30 is set — and again
-   through `FUN_005dde50` (only if within 0x18). One 6 or nearer by the
-   search is kept; else the first one when its gap is under 0x24. Then
-   `FUN_005dc640` must find a clear line, else no foe.
+3. The foe, from two searches. First `FUN_005dd7f0` round the OWNER
+   (0x5e492a, EDX = `FUN_0058f0d0`'s owner), dropped when its +0xc4 bit
+   30 is set. A player's alignment is 2 (the player init `FUN_005348c0`,
+   0x534956), so it is mode 5 round the owner (0x5ddb44), and
+   `FUN_005dd510` never takes a player searcher's secondary (0x5dd51a):
+   only a foe of threat 2 or more. This call clears the AI control's flag
+   0x40 (0x5dd831), so the pet's own search never needs sight for it,
+   unless the owner stands in no room (it returns at 0x5dd811 first).
+   Then round the PET, `FUN_005dde50` (0x5e495d: `FUN_005dd7f0`, its foe
+   only within 0x18; mode 5, the primary else the secondary). Its foe is
+   kept when 6 or nearer (0x5e4969); else the owner's foe when its gap
+   from the pet (`FUN_005dc380`) is under 0x24 (0x5e4984); else none.
+   The in-melee flag stays the pet's own search's, whichever is chosen.
+   Then `FUN_005dc640` must find a clear line to it, else no foe. d2d:
+   `rules::necropet_foe`, `Fight::necropet_turn` (`nears_round` round the
+   owner). Checked natively, both searches and the think:
+   `tools/emu/necropet_owner_foe.py` against `test_necropet_owner_foe`
+   (before, d2d went for the pet's own foe at any distance).
 4. `seed.step() % 100` (raw, not `FUN_0045c390`): under 15 lets
    `FUN_005e45d0` stay put (and its reach is 8, else 7).
 5. `FUN_005e45d0(foe, owner, in melee, ctx, stay, reach)` returning 1 ends
